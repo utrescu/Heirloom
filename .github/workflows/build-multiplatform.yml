@@ -38,7 +38,7 @@ jobs:
             
           # macOS x64 (Intel)
           - name: "macOS x64 (Intel)"
-            runs-on: macos-13
+            runs-on: macos-12
             rid: osx-x64
             
           # macOS ARM64 (Apple Silicon)
