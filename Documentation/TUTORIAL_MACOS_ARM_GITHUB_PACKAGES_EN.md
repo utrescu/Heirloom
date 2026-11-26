@@ -65,7 +65,7 @@ To access packages from the GitHub repository, you need an authentication token.
 3. Fill in the fields:
    - **Token name:** `Heirloom-NuGet-Access` (or any name you remember)
    - **Expiration:** Choose "30 days" or "90 days"
-   - **Repository access:** Select "Only select repositories" and choose `Chamberlain91/Heirloom`
+   - **Repository access:** Select "Only select repositories" and choose `utrescu/Heirloom`
    - **Permissions:** Under "Package registries" choose `read:packages`
 
 4. Click **"Generate token"**

@@ -1,60 +1,58 @@
-# 📚 Tutorial: Usar Heirloom des del Repositori GitHub (macOS ARM)
+# Tutorial: Usar Heirloom des del Repositori GitHub (macOS ARM)
 
-## 🎯 Objectiu
+##  Objectiu
 
-Aquest tutorial t'ensenyarà com usar els paquets Heirloom directament del repositori GitHub (`utrescu/Heirloom`) en lugar de descarregar-los de NuGet.org.
+Aquest tutorial explica com usar els paquets Heirloom directament del repositori GitHub del professor (`utrescu/Heirloom`) en comptes de descarregar-los de NuGet.org.
+
+He fet un fork del repositori oficial per poder afegir-li
+suport per ARM
 
 **Avantatges:**
-- ✅ Paquets actuals amb suport ARM64 (Apple Silicon - M1, M2, M3)
-- ✅ Accés als últims canvis
-- ✅ No depens de NuGet.org
+
+- Paquets actuals amb suport ARM64 (Apple Silicon - M1, M2, M3)
+- Accés als últims canvis
+- No depen de NuGet.org
 
 ---
 
-## 🔧 Requisits Previs
+## Requisits Previs
 
 Abans de começar, assegura't de tenir:
 
 - **macOS amb Apple Silicon** (M1, M2, M3, etc.)
-- **Visual Studio Code** o **Visual Studio for Mac**
+- **Visual Studio Code** o **Jetbrains Rider**
 - **.NET SDK 8.0 o superior** instal·lat
 
 ### Verificar la Instal·lació de .NET
 
-Obri una terminal i executa:
+En una terminal executa:
 
 ```bash
 dotnet --version
 ```
 
-Si veus una versió com `8.0.x` o superior, estàs llest! Si no, instal·la .NET des de: https://dotnet.microsoft.com/download
+La versió ha de ser `8.0.x` o superior. Si no, instal·la .NET des de: https://dotnet.microsoft.com/download
 
 ---
 
-## 📝 Pas 1: Crear o Obrir el Vostre Projecte
+## Crear o obrir el projecte
 
-### Opció A: Crear un Projecte Nou
+Si existeix cal obrir un terminal en la carpeta
+
+Si el projecte encara no s'ha creat, s'ha de crear:
 
 ```bash
 # Crear una nova solució
-dotnet new console -n MyHeirloomProject
-cd MyHeirloomProject
+dotnet new console -n Projecte
+cd Projecte
 
 # Crear un fitxer .gitignore
 dotnet new gitignore
 ```
 
-### Opció B: Usar un Projecte Existent
-
-Simplement navegua a la carpeta del teu projecte:
-
-```bash
-cd /path/to/your/project
-```
-
 ---
 
-## 🔐 Pas 2: Configurar l'Autenticació amb GitHub
+## Configurar l'Autenticació amb GitHub
 
 Per accedir als paquets del repositori GitHub, necessites un token d'autenticació.
 
@@ -63,9 +61,9 @@ Per accedir als paquets del repositori GitHub, necessites un token d'autenticaci
 1. Vai a: https://github.com/settings/tokens/new
 2. Escull **"Fine-grained personal access tokens"** (recomanat)
 3. Completa els camps:
-   - **Token name:** `Heirloom-NuGet-Access` (o qualsevol nom que recorders)
-   - **Expiration:** Escull "30 days" o "90 days"
-   - **Repository access:** Selecciona "Only select repositories" i escull `Chamberlain91/Heirloom`
+   - **Token name:** `Heirloom-NuGet-Access` (o qualsevol nom que vulguis)
+   - **Expiration:** Escull el termini que vulguis
+   - **Repository access:** Selecciona "Only select repositories" i escull `utrescu/Heirloom`
    - **Permissions:** Sota "Package registries" escull `read:packages`
 
 4. Clica **"Generate token"**
