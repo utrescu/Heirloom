@@ -4,8 +4,7 @@
 
 Aquest tutorial explica com usar els paquets Heirloom directament del repositori GitHub del professor (`utrescu/Heirloom`) en comptes de descarregar-los de NuGet.org.
 
-He fet un fork del repositori oficial per poder afegir-li
-suport per ARM
+He fet un fork del repositori oficial per poder afegir-li suport per ARM
 
 **Avantatges:**
 
@@ -15,12 +14,25 @@ suport per ARM
 
 ---
 
-## Requisits Previs
+## ℹ️ Nota Important: Repositori Original vs Fork
 
-Abans de começar, assegura't de tenir:
+Existeixen **dos repositoris Heirloom**:
 
-- **macOS amb Apple Silicon** (M1, M2, M3, etc.)
-- **Visual Studio Code** o **Jetbrains Rider**
+| Repositori | URL | Suport ARM? | Recomanat per |
+|-----------|-----|-----------|--------------|
+| **Original (Chamberlain91)** | nuget.org | ❌ No | Windows i x64 |
+| **Fork amb ARM (utrescu)** | https://github.com/utrescu/Heirloom | ✅ Sí | **macOS ARM (M1/M2/M3)** |
+
+👉 **Si fas servir macOS amb Apple Silicon, fes servir el fork `utrescu/Heirloom`**
+
+---
+
+## ✅ Requisits Previs
+
+Abans de comenzar, assegura't de tenir:
+
+- **macOS amb Apple Silicon** (M1, M2, M3, M4, etc.)
+- **Visual Studio Code** o **Jetbrains Rider** (o qualsevol editor compatible)
 - **.NET SDK 8.0 o superior** instal·lat
 
 ### Verificar la Instal·lació de .NET
@@ -31,15 +43,21 @@ En una terminal executa:
 dotnet --version
 ```
 
-La versió ha de ser `8.0.x` o superior. Si no, instal·la .NET des de: https://dotnet.microsoft.com/download
+Si la versió és:
+- ✅ **8.0.x o superior:** Perfecto, pots continuar
+- ❌ **Inferior a 8.0:** Cal instal·lar una versió més nova
+
+**Instalar .NET:** https://dotnet.microsoft.com/download
 
 ---
 
-## Crear o obrir el projecte
+## 🔧 Pas 1: Crear o obrir el projecte
 
-Si existeix cal obrir un terminal en la carpeta
+### Si el projecte ja existeix:
+Obri una terminal en la carpeta del projecte
 
-Si el projecte encara no s'ha creat, s'ha de crear:
+### Si NO existeix el projecte:
+Crea'l amb els comandos següents:
 
 ```bash
 # Crear una nova solució
@@ -52,24 +70,45 @@ dotnet new gitignore
 
 ---
 
-## Configurar l'Autenticació amb GitHub
+## 🔐 Pas 2: Configuració (Sense Token o Amb Token)
 
-Per accedir als paquets del repositori GitHub, necessites un token d'autenticació.
+El repositori `utrescu/Heirloom` **és PUBLIC**, per tant tens dos opcions:
 
-### Pas 2.1: Generar un Token d'Accés Personal
+### ⚡ Opció 1: Sense Token (Més Fàcil - Recomanat per Principiants)
+
+Si és la primera vegada, **pots ometre l'autenticació**. Els paquets públics es poden baixar sense token.
+
+**Avantatges:**
+- ✅ Més fàcil (menys passos)
+- ✅ Sense complicacions
+- ✅ Perfecte per a desenvolupament local
+
+**Desavantatges:**
+- ⚠️ Rate limit més baix (1,000 requests/hora)
+- ⚠️ No recomanat per a CI/CD o producció
+
+**Si vols aquesta opció, salta directament al Pas 3**
+
+---
+
+### 🔐 Opció 2: Amb Token (Recomanat per a Desenvolupadors)
+
+Si vols millor rendiment i accés sense limitacions, genera un token (recomanat).
+
+#### Pas 2.1: Generar un Token d'Accés Personal
 
 1. Vai a: https://github.com/settings/tokens/new
 2. Escull **"Fine-grained personal access tokens"** (recomanat)
 3. Completa els camps:
    - **Token name:** `Heirloom-NuGet-Access` (o qualsevol nom que vulguis)
-   - **Expiration:** Escull el termini que vulguis
+   - **Expiration:** Escull el termini que vulguis (30-90 dies és normal)
    - **Repository access:** Selecciona "Only select repositories" i escull `utrescu/Heirloom`
    - **Permissions:** Sota "Package registries" escull `read:packages`
 
 4. Clica **"Generate token"**
 5. **Copia el token immediatament** (només el veuràs una vegada!)
 
-### Pas 2.2: Guardar el Token de Forma Segura
+#### Pas 2.2: Guardar el Token de Forma Segura
 
 Obri una terminal i executa:
 
@@ -86,7 +125,19 @@ Substitueix `AQUI_EL_TOKEN` per el token que acabes de copiar.
 
 ## 📦 Pas 3: Afegir el Registre de NuGet de GitHub
 
-### Opció A: Afegir Manualment (Recomanat)
+### 🔓 Opció A1: Sense Token (Registre Públic)
+
+Obri una terminal a la carpeta del projecte i executa:
+
+```bash
+dotnet nuget add source \
+  --name "Heirloom-GitHub" \
+  "https://nuget.pkg.github.com/utrescu/index.json"
+```
+
+¡Llestos! No cal autenticació per als paquets públics.
+
+### 🔐 Opció A2: Amb Token (Registre Privat/Autenticat)
 
 Obri una terminal a la carpeta del projecte i executa:
 
@@ -101,7 +152,7 @@ dotnet nuget add source \
 
 Substitueix `YOUR_GITHUB_USERNAME` pel teu nom d'usuari de GitHub.
 
-### Opció B: Configurar manualment (Alternativa)
+### Opció B: Configurar Manualment (Alternativa)
 
 1. Obri el fitxer `~/.nuget/NuGet/NuGet.Config` (o crea-l si no existeix)
 2. Afegeix el següent dins de la secció `<packageSources>`:
@@ -110,7 +161,7 @@ Substitueix `YOUR_GITHUB_USERNAME` pel teu nom d'usuari de GitHub.
 <add key="Heirloom-GitHub" value="https://nuget.pkg.github.com/utrescu/index.json" />
 ```
 
-3. I dins de `<packageSourceCredentials>`:
+3. Si vols usar **token**, afegeix dins de `<packageSourceCredentials>`:
 
 ```xml
 <Heirloom-GitHub>
@@ -118,6 +169,8 @@ Substitueix `YOUR_GITHUB_USERNAME` pel teu nom d'usuari de GitHub.
   <add key="ClearTextPassword" value="AQUI_EL_TOKEN" />
 </Heirloom-GitHub>
 ```
+
+(Salta aquest pas 3 si vols usar **sense token**)
 
 ---
 
