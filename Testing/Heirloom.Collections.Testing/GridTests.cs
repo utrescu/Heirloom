@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
-using Heirloom.Collections.Spatial;
+using Heirloom.Collections;
 using Heirloom.IO;
 using Heirloom.Math;
 
