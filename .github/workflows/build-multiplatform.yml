@@ -1,0 +1,363 @@
+name: Build Multi-Platform NuGet Packages
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  DOTNET_VERSION: '9.0.x'
+  CONFIGURATION: Release
+
+jobs:
+  # Build native binaries for different architectures
+  build-natives:
+    strategy:
+      matrix:
+        include:
+          # Linux x64 (native on ubuntu-latest)
+          - name: "Linux x64"
+            runs-on: ubuntu-latest
+            arch: linux-x64
+            docker-image: null
+            
+          # Linux ARM64
+          - name: "Linux ARM64"
+            runs-on: ubuntu-latest
+            arch: linux-arm64
+            docker-image: "arm64v8/ubuntu:24.04"
+            
+          # Linux ARM32 (32-bit)
+          - name: "Linux ARM32"
+            runs-on: ubuntu-latest
+            arch: linux-arm
+            docker-image: "arm32v7/ubuntu:24.04"
+            
+          # macOS x64
+          - name: "macOS x64"
+            runs-on: macos-13
+            arch: osx-x64
+            docker-image: null
+            
+          # macOS ARM64 (Apple Silicon)
+          - name: "macOS ARM64"
+            runs-on: macos-14
+            arch: osx-arm64
+            docker-image: null
+
+    runs-on: ${{ matrix.runs-on }}
+    name: Build ${{ matrix.name }} Natives
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Linux builds with Docker
+      - name: Build in Docker (${{ matrix.arch }})
+        if: matrix.docker-image != null
+        run: |
+          docker run --rm \
+            -v ${{ github.workspace }}:/workspace \
+            -w /workspace \
+            ${{ matrix.docker-image }} \
+            bash -c '
+              set -e
+              echo "Installing dependencies..."
+              apt-get update
+              apt-get install -y build-essential cmake git pkg-config
+              apt-get install -y dotnet-sdk-9.0 || true
+              
+              # Install dotnet if not available
+              if ! command -v dotnet &> /dev/null; then
+                wget https://dot.net/v1/dotnet-install.sh
+                chmod +x dotnet-install.sh
+                ./dotnet-install.sh --channel 9.0 --install-dir /usr/local/dotnet
+                export PATH=/usr/local/dotnet:$PATH
+              fi
+              
+              echo "✓ Dependencies installed"
+              echo "Building for ${{ matrix.arch }}..."
+              dotnet --version
+              dotnet restore
+              dotnet build -c Release --no-restore
+              echo "✓ Build completed"
+            '
+
+      # Native builds (macOS, Linux x64)
+      - name: Setup .NET
+        if: matrix.docker-image == null
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        if: matrix.docker-image == null
+        run: dotnet restore
+
+      - name: Build solution (${{ matrix.name }})
+        if: matrix.docker-image == null
+        run: dotnet build -c ${{ env.CONFIGURATION }} --no-restore
+
+      # Upload native binaries as artifacts
+      - name: Upload native binaries (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: natives-${{ matrix.arch }}
+          path: |
+            Modules/Heirloom.Desktop/runtimes/${{ matrix.arch }}/native/
+            Modules/Heirloom.MiniAudio/runtimes/${{ matrix.arch }}/native/
+          retention-days: 7
+
+  # Collect all native binaries and create NuGet packages
+  package:
+    runs-on: ubuntu-latest
+    name: Create NuGet Packages
+    needs: build-natives
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download all native binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      # Copy native binaries to correct locations
+      - name: Organize native binaries
+        run: |
+          echo "Organizing native binaries..."
+          
+          # Function to copy binaries safely
+          copy_if_exists() {
+            local src="$1"
+            local dest="$2"
+            if [ -f "$src" ]; then
+              mkdir -p "$(dirname "$dest")"
+              cp "$src" "$dest"
+              echo "✓ Copied: $(basename "$src") → $(basename "$dest")"
+            else
+              echo "⚠ Not found: $src"
+            fi
+          }
+          
+          # Linux x64
+          copy_if_exists "artifacts/natives-linux-x64/Modules/Heirloom.Desktop/runtimes/linux-x64/native/libglfw3.so" "Modules/Heirloom.Desktop/runtimes/linux-x64/libglfw3.so"
+          copy_if_exists "artifacts/natives-linux-x64/Modules/Heirloom.MiniAudio/runtimes/linux-x64/native/libminiaudio.so" "Modules/Heirloom.MiniAudio/runtimes/linux-x64/libminiaudio.so"
+          
+          # Linux ARM64
+          copy_if_exists "artifacts/natives-linux-arm64/Modules/Heirloom.Desktop/runtimes/linux-arm64/native/libglfw3.so" "Modules/Heirloom.Desktop/runtimes/linux-arm64/libglfw3.so"
+          copy_if_exists "artifacts/natives-linux-arm64/Modules/Heirloom.MiniAudio/runtimes/linux-arm64/native/libminiaudio.so" "Modules/Heirloom.MiniAudio/runtimes/linux-arm64/libminiaudio.so"
+          
+          # Linux ARM32
+          copy_if_exists "artifacts/natives-linux-arm/Modules/Heirloom.Desktop/runtimes/linux-arm/native/libglfw3.so" "Modules/Heirloom.Desktop/runtimes/linux-arm/libglfw3.so"
+          copy_if_exists "artifacts/natives-linux-arm/Modules/Heirloom.MiniAudio/runtimes/linux-arm/native/libminiaudio.so" "Modules/Heirloom.MiniAudio/runtimes/linux-arm/libminiaudio.so"
+          
+          # macOS x64
+          copy_if_exists "artifacts/natives-osx-x64/Modules/Heirloom.Desktop/runtimes/osx-x64/native/libglfw3.dylib" "Modules/Heirloom.Desktop/runtimes/osx-x64/libglfw3.dylib"
+          copy_if_exists "artifacts/natives-osx-x64/Modules/Heirloom.MiniAudio/runtimes/osx-x64/native/libminiaudio.dylib" "Modules/Heirloom.MiniAudio/runtimes/osx-x64/libminiaudio.dylib"
+          
+          # macOS ARM64
+          copy_if_exists "artifacts/natives-osx-arm64/Modules/Heirloom.Desktop/runtimes/osx-arm64/native/libglfw3.dylib" "Modules/Heirloom.Desktop/runtimes/osx-arm64/libglfw3.dylib"
+          copy_if_exists "artifacts/natives-osx-arm64/Modules/Heirloom.MiniAudio/runtimes/osx-arm64/native/libminiaudio.dylib" "Modules/Heirloom.MiniAudio/runtimes/osx-arm64/libminiaudio.dylib"
+          
+          echo ""
+          echo "Available native binaries:"
+          find Modules -path "*/runtimes/*/native/*" -type f | sort
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build solution
+        run: dotnet build -c ${{ env.CONFIGURATION }} --no-restore
+
+      - name: Create NuGet packages
+        run: dotnet pack -c ${{ env.CONFIGURATION }} --no-build --no-restore
+
+      - name: List generated packages
+        run: |
+          echo "📦 Generated NuGet Packages:"
+          echo "============================"
+          find ./Nuget/Release -name "*.nupkg" -type f | while read file; do
+            size=$(du -h "$file" | cut -f1)
+            name=$(basename "$file")
+            echo "  ✓ $name ($size)"
+          done
+
+      - name: Upload NuGet packages as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: Nuget/Release/*.nupkg
+          retention-days: 90
+
+      - name: Upload NuGet symbols as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-symbols
+          path: Nuget/Release/*.snupkg
+          retention-days: 90
+
+  # Publish to GitHub Package Registry
+  publish:
+    runs-on: ubuntu-latest
+    name: Publish to GitHub Package Registry
+    needs: package
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download NuGet packages
+        uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: Nuget/Release
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Configure GitHub NuGet source
+        run: |
+          dotnet nuget add source --username ${{ github.actor }} \
+            --password ${{ secrets.GITHUB_TOKEN }} \
+            --store-password-in-clear-text \
+            --name github "https://nuget.pkg.github.com/Chamberlain91/index.json"
+
+      - name: Publish to GitHub Package Registry
+        run: |
+          echo "📤 Publishing to GitHub Package Registry..."
+          dotnet nuget push "Nuget/Release/*.nupkg" \
+            --source github \
+            --skip-duplicate \
+            --no-symbols
+          echo "✅ Packages published successfully!"
+          echo "📍 View at: https://github.com/Chamberlain91/Heirloom/packages"
+
+  # Create GitHub Release (only on tags)
+  release:
+    runs-on: ubuntu-latest
+    name: Create GitHub Release
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download NuGet packages
+        uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: Nuget/Release
+
+      - name: Download NuGet symbols
+        uses: actions/download-artifact@v4
+        with:
+          name: nuget-symbols
+          path: Nuget/Release
+
+      - name: Create release notes
+        id: release_notes
+        run: |
+          TAG=${{ github.ref_name }}
+          cat > release_notes.md << 'EOF'
+          # Heirloom Release ${{ github.ref_name }}
+          
+          ## 📦 Multi-Platform NuGet Packages
+          
+          This release includes NuGet packages with native binaries for:
+          - **Windows x64**
+          - **Linux x64, ARM64, ARM32** (Raspberry Pi 3+)
+          - **macOS x64, ARM64** (Apple Silicon)
+          
+          ## 🏗️ Supported Packages
+          
+          - **Heirloom.Core** - Core data structures and math utilities
+          - **Heirloom.Desktop** - Window and input handling (requires GLFW3)
+          - **Heirloom.MiniAudio** - Audio system (requires MiniAudio)
+          - **Heirloom.OpenGLES** - Graphics rendering (requires OpenGL ES)
+          
+          ## 📥 Installation
+          
+          ```bash
+          dotnet add package Heirloom.Desktop
+          ```
+          
+          ## 🔧 Platform Notes
+          
+          ### Linux ARM (Raspberry Pi)
+          ```bash
+          # Install dependencies on Raspberry Pi
+          sudo apt-get install libglfw3 libglfw3-dev
+          dotnet add package Heirloom.Desktop
+          ```
+          
+          ### macOS Apple Silicon
+          ```bash
+          # Install dependencies
+          brew install glfw3
+          dotnet add package Heirloom.Desktop
+          ```
+          
+          ## 📝 Build Information
+          
+          - Build Date: ${{ github.event.head_commit.timestamp }}
+          - Commit: ${{ github.sha }}
+          - Tag: ${{ github.ref_name }}
+          
+          For more information, visit the [documentation](https://github.com/Chamberlain91/Heirloom)
+          EOF
+          cat release_notes.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            Nuget/Release/*.nupkg
+            Nuget/Release/*.snupkg
+          body_path: release_notes.md
+          draft: false
+          prerelease: ${{ contains(github.ref, 'alpha') || contains(github.ref, 'beta') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Build status notification
+  notify:
+    runs-on: ubuntu-latest
+    name: Build Status Summary
+    needs: [build-natives, package]
+    if: always()
+
+    steps:
+      - name: Build Status Summary
+        run: |
+          echo "📊 Build Status Summary"
+          echo "======================="
+          echo "Build Status: ${{ needs.build-natives.result }}"
+          echo "Package Status: ${{ needs.package.result }}"
+          echo ""
+          if [ "${{ needs.build-natives.result }}" = "success" ] && [ "${{ needs.package.result }}" = "success" ]; then
+            echo "✅ All checks passed!"
+            echo ""
+            echo "🎉 Multi-platform NuGet packages ready!"
+            echo "📍 View at: https://github.com/Chamberlain91/Heirloom/packages"
+          else
+            echo "⚠️ Some checks failed"
+            echo ""
+            echo "Review the logs for details."
+          fi
