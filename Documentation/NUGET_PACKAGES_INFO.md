@@ -11,6 +11,7 @@ Tots els paquets han estat generats correctament a: `Nuget/Release/`
 - ✅ **Heirloom.OpenGLES.1.0.2-beta.nupkg** (57 KB)
 
 ### Paquets .snupkg (Símbol/Debug)
+
 - ✅ **Heirloom.Core.1.0.2-beta.snupkg** (93 KB)
 - ✅ **Heirloom.Desktop.1.0.2-beta.snupkg** (17 KB)
 - ✅ **Heirloom.MiniAudio.1.0.2-beta.snupkg** (9 KB)
