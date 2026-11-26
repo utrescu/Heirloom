@@ -36,9 +36,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Windows x64 -->
     <Content CopyToOutputDirectory="PreserveNewest" Link="glfw3.dll" Include="runtimes/win-x64/glfw3.dll" Pack="true" PackagePath="runtimes/win-x64/native/" />
+    <!-- Linux x64 -->
     <Content CopyToOutputDirectory="PreserveNewest" Link="libglfw3.so" Include="runtimes/linux-x64/libglfw3.so" Pack="true" PackagePath="runtimes/linux-x64/native/" />
+    <!-- Linux ARM64 -->
+    <Content CopyToOutputDirectory="PreserveNewest" Link="libglfw3.so" Include="runtimes/linux-arm64/libglfw3.so" Pack="true" PackagePath="runtimes/linux-arm64/native/" Condition="Exists('runtimes/linux-arm64/libglfw3.so')" />
+    <!-- Linux ARM (32-bit) -->
+    <Content CopyToOutputDirectory="PreserveNewest" Link="libglfw3.so" Include="runtimes/linux-arm/libglfw3.so" Pack="true" PackagePath="runtimes/linux-arm/native/" Condition="Exists('runtimes/linux-arm/libglfw3.so')" />
+    <!-- macOS x64 -->
     <Content CopyToOutputDirectory="PreserveNewest" Link="libglfw3.dylib" Include="runtimes/osx-x64/libglfw3.dylib" Pack="true" PackagePath="runtimes/osx-x64/native/" />
+    <!-- macOS ARM64 (Apple Silicon) -->
+    <Content CopyToOutputDirectory="PreserveNewest" Link="libglfw3.dylib" Include="runtimes/osx-arm64/libglfw3.dylib" Pack="true" PackagePath="runtimes/osx-arm64/native/" Condition="Exists('runtimes/osx-arm64/libglfw3.dylib')" />
   </ItemGroup>
 
   <ItemGroup>
