@@ -1,117 +1,81 @@
-# Paquets NuGet Generats - Heirloom amb Suport ARM
+# Paquets NuGet Generats - Heirloom amb Suport Multi-Platform
 
-## 📦 Paquets Generats (1.0.2-beta)
+## 📦 Paquets Generats (1.0.2+)
 
 Tots els paquets han estat generats correctament a: `Nuget/Release/`
 
 ### Paquets .nupkg (Compilats)
-- ✅ **Heirloom.Core.1.0.2-beta.nupkg** (241 KB)
-- ✅ **Heirloom.Desktop.1.0.2-beta.nupkg** (268 KB) - **Inclou suport ARM**
-- ✅ **Heirloom.MiniAudio.1.0.2-beta.nupkg** (762 KB) - **Inclou suport ARM**
-- ✅ **Heirloom.OpenGLES.1.0.2-beta.nupkg** (57 KB)
+- ✅ **Heirloom.Core.nupkg** (241 KB)
+- ✅ **Heirloom.Desktop.nupkg** (268 KB) - **Inclou suport Multi-Platform (Windows, Linux ARM/x64, macOS)**
+- ✅ **Heirloom.MiniAudio.nupkg** (762 KB) - **Inclou suport Multi-Platform (Windows, Linux ARM/x64, macOS)**
+- ✅ **Heirloom.OpenGLES.nupkg** (57 KB)
 
 ### Paquets .snupkg (Símbol/Debug)
 
-- ✅ **Heirloom.Core.1.0.2-beta.snupkg** (93 KB)
-- ✅ **Heirloom.Desktop.1.0.2-beta.snupkg** (17 KB)
-- ✅ **Heirloom.MiniAudio.1.0.2-beta.snupkg** (9 KB)
-- ✅ **Heirloom.OpenGLES.1.0.2-beta.snupkg** (25 KB)
+- ✅ **Heirloom.Core.snupkg** (93 KB)
+- ✅ **Heirloom.Desktop.snupkg** (17 KB)
+- ✅ **Heirloom.MiniAudio.snupkg** (9 KB)
+- ✅ **Heirloom.OpenGLES.snupkg** (25 KB)
 
-## 🏗️ Estructura dels Paquets ARM
+## 🏗️ Estructura dels Paquets Multi-Platform
 
-### Heirloom.Desktop.1.0.2-beta.nupkg
+### Heirloom.Desktop.nupkg
 
-Suports de runtime actualment (x64):
+Suports de runtime actualment (Multi-Platform):
 ```
 runtimes/
 ├── win-x64/native/
 │   └── glfw3.dll
 ├── linux-x64/native/
 │   └── libglfw3.so
-└── osx-x64/native/
+├── linux-arm64/native/
+│   └── libglfw3.so          [ARM64 - Raspberry Pi 4+]
+├── linux-arm/native/
+│   └── libglfw3.so          [ARM32 - Raspberry Pi 3]
+├── osx-arm64/native/
+│   └── libglfw3.dylib       [Apple Silicon (M1/M2/M3)]
+└── osx-x64/native/ (DISABLED TEMPORARY)
     └── libglfw3.dylib
 ```
 
-**Preparats per afegir (quan compileu els binaris ARM):**
-```
-runtimes/
-├── linux-arm64/native/
-│   └── libglfw3.so          [PENDIENT: Binari compilat]
-├── linux-arm/native/
-│   └── libglfw3.so          [PENDIENT: Binari compilat]
-└── osx-arm64/native/
-    └── libglfw3.dylib       [PENDIENT: Binari compilat]
-```
+### Heirloom.MiniAudio.nupkg
 
-### Heirloom.MiniAudio.1.0.2-beta.nupkg
-
-Suports de runtime actualment (x64):
+Suports de runtime actualment (Multi-Platform):
 ```
 runtimes/
 ├── win-x64/native/
 │   └── miniaudio.dll
 ├── linux-x64/native/
 │   └── libminiaudio.so
-└── osx-x64/native/
+├── linux-arm64/native/
+│   └── libminiaudio.so      [ARM64 - Raspberry Pi 4+]
+├── linux-arm/native/
+│   └── libminiaudio.so      [ARM32 - Raspberry Pi 3]
+├── osx-arm64/native/
+│   └── libminiaudio.dylib   [Apple Silicon (M1/M2/M3)]
+└── osx-x64/native/ (DISABLED TEMPORARY)
     └── libminiaudio.dylib
 ```
 
-**Preparats per afegir (quan compileu els binaris ARM):**
-```
-runtimes/
-├── linux-arm64/native/
-│   └── libminiaudio.so      [PENDIENT: Binari compilat]
-├── linux-arm/native/
-│   └── libminiaudio.so      [PENDIENT: Binari compilat]
-└── osx-arm64/native/
-    └── libminiaudio.dylib   [PENDIENT: Binari compilat]
-```
+## 📋 Plataformes Suportades
 
-## 📋 Pròxims Passos
+### ✅ Actualment Compilats (GitHub Actions)
 
-### 1. Afegir Binaris ARM Compilats
+| Plataforma | Runner | RID | Estat |
+|-----------|--------|-----|-------|
+| Windows x64 | windows-latest | win-x64 | ✅ Actiu |
+| Linux x64 | ubuntu-latest | linux-x64 | ✅ Actiu |
+| Linux ARM64 | ubuntu-latest (cross-compile) | linux-arm64 | ✅ Actiu |
+| Linux ARM32 | ubuntu-latest (cross-compile) | linux-arm | ✅ Actiu |
+| macOS ARM64 | macos-latest | osx-arm64 | ✅ Actiu |
+| macOS x64 | macos-12 | osx-x64 | ⏸️ Temporal (runner issues) |
 
-Dels guides de compilació (`ARM_COMPILATION_GUIDE.md`), un cop compilats:
+## 📌 Compilació Automàtica
 
-```bash
-# Per a GLFW3 compilat per linux-arm64
-cp /path/to/compiled/libglfw3.so \
-  Modules/Heirloom.Desktop/runtimes/linux-arm64/
-
-# Per a GLFW3 compilat per linux-arm
-cp /path/to/compiled/libglfw3.so \
-  Modules/Heirloom.Desktop/runtimes/linux-arm/
-
-# Per a GLFW3 compilat per osx-arm64
-cp /path/to/compiled/libglfw3.dylib \
-  Modules/Heirloom.Desktop/runtimes/osx-arm64/
-
-# (Repetir per a MiniAudio)
-```
-
-### 2. Regenerar els Paquets NuGet
-
-```bash
-cd Heirloom
-dotnet build Modules/Heirloom.Desktop/Heirloom.Desktop.csproj -c Release
-dotnet build Modules/Heirloom.MiniAudio/Heirloom.MiniAudio.csproj -c Release
-```
-
-Els paquets es regeneraran automàticament a `Nuget/Release/` incloent els nous runtimes ARM.
-
-### 3. Publicar a NuGet.org (Opcional)
-
-```bash
-dotnet nuget push Nuget/Release/Heirloom.Core.1.0.2-beta.nupkg \
-  -k <API_KEY> -s https://api.nuget.org/v3/index.json
-
-dotnet nuget push Nuget/Release/Heirloom.Desktop.1.0.2-beta.nupkg \
-  -k <API_KEY> -s https://api.nuget.org/v3/index.json
-
-# (Repetir per a altres paquets)
-```
-
-## ✨ Característiques dels Paquets
+Els paquets es generen automàticament en cada push a `main` gràcies a:
+- **GitHub Actions Workflow:** `.github/workflows/build-multiplatform.yml`
+- **Publicació Automàtica:** GitHub Package Registry (`utrescu/Heirloom`)
+- **Cross-compilation:** Suport .NET 9 per compilar múltiples RIDs des d'una sola màquina
 
 ✅ **Versió Actual:** 1.0.2-beta
 ✅ **Framework:** .NET Standard 2.1

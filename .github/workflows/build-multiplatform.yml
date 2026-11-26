@@ -21,6 +21,11 @@ jobs:
     strategy:
       matrix:
         include:
+          # Windows x64
+          - name: "Windows x64"
+            runs-on: windows-latest
+            rid: win-x64
+            
           # Linux x64 (native on ubuntu-latest)
           - name: "Linux x64"
             runs-on: ubuntu-latest
@@ -184,6 +189,7 @@ jobs:
             echo "✅ All platform builds completed successfully!"
             echo ""
             echo "📦 Packages created for:"
+            echo "   • Windows x64"
             echo "   • Linux x64"
             echo "   • Linux ARM64 (Raspberry Pi 4+)"
             echo "   • Linux ARM32 (Raspberry Pi 3)"
