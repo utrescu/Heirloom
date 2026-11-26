@@ -17,46 +17,33 @@ This document explains the GitHub Actions workflows configured for the Heirloom 
 This workflow automatically builds native binaries for **multiple platforms and architectures**, then creates NuGet packages that include all platform-specific binaries.
 
 #### **Build Stage** (Parallel matrix builds)
-Compiles native libraries for each platform:
+Compiles for each platform using **.NET native cross-compilation**:
 
 | Platform | Architecture | Runner | Method | Status |
 |----------|--------------|--------|--------|--------|
 | Linux | x64 | ubuntu-latest | Native compile | ✅ Supported |
-| Linux | ARM64 | ubuntu-latest | Docker arm64v8 | ✅ Supported |
-| Linux | ARM32 | ubuntu-latest | Docker arm32v7 | ✅ Supported |
+| Linux | ARM64 | ubuntu-latest | .NET cross-compile | ✅ Supported |
+| Linux | ARM32 | ubuntu-latest | .NET cross-compile | ✅ Supported |
 | macOS | x64 (Intel) | macos-13 | Native compile | ✅ Supported |
 | macOS | ARM64 (Apple Silicon) | macos-14 | Native compile | ✅ Supported |
-| Windows | x64 | ⚠️ Coming soon | - | - |
 
-**Native binaries compiled:**
-- **GLFW3** - Window and input handling (Heirloom.Desktop)
-- **MiniAudio** - Audio system (Heirloom.MiniAudio)
+**How it works:**
+- Uses .NET SDK's native cross-compilation capability
+- No Docker containers needed
+- Each job runs `dotnet build` and `dotnet pack`
+- .NET automatically includes platform-specific binaries
+- All 5 builds run simultaneously (parallel matrix)
 
 #### **Package Stage**
-- Collects all native binaries from build artifacts
-- Organizes them in correct `runtimes/` directory structure
-- Creates NuGet packages (.nupkg and .snupkg)
+- Downloads all packages from each platform build
+- Combines them into multi-platform NuGet packages
 - Each package includes binaries for all supported platforms
-
-#### **Publish Stage**
-- Publishes to **GitHub Package Registry** automatically
-- Runs only on `main` branch or manual trigger
-
-#### **Release Stage** (only on version tags)
-- Creates GitHub Release with version notes
-- Attaches NuGet packages (.nupkg and .snupkg)
-- Marks as pre-release for alpha/beta tags
-
-**Package locations after build:**
-- **GitHub Package Registry** - Automatically published
-- **GitHub Artifacts** (Actions tab) - Available for 90 days
-- **GitHub Releases** (on version tags) - Permanent
+- Creates symbol packages (.snupkg) for debugging
 
 **Artifacts generated:**
-- `natives-linux-x64`, `natives-linux-arm64`, `natives-linux-arm` - Platform-specific native binaries
-- `natives-osx-x64`, `natives-osx-arm64` - macOS native binaries
-- `nuget-packages` - All .nupkg files (multi-platform)
-- `nuget-symbols` - All .snupkg symbol packages
+- `nuget-packages-linux-x64`, `nuget-packages-linux-arm64`, `nuget-packages-linux-arm` - Platform-specific packages
+- `nuget-packages-osx-x64`, `nuget-packages-osx-arm64` - macOS packages
+- `nuget-symbols-*` - All .snupkg symbol packages
 
 **GitHub Package Registry URL:**
 - https://github.com/Chamberlain91/Heirloom/packages
@@ -103,15 +90,12 @@ The workflows use `${{ secrets.GITHUB_TOKEN }}` which is automatically available
 
 The `build-multiplatform.yml` workflow uses:
 
-#### **Docker Containers for Cross-Compilation**
-- **arm64v8/ubuntu:24.04** - Compiles for ARM64 Linux (Raspberry Pi 4+)
-- **arm32v7/ubuntu:24.04** - Compiles for ARM32 Linux (Raspberry Pi 3)
-
-No special runner configuration needed—GitHub's standard runners have Docker support.
-
-#### **Native Compilation**
-- macOS runners compile natively for their architecture
-- Linux runner compiles natively for x64
+#### **.NET Native Cross-Compilation**
+- No Docker containers needed
+- .NET SDK supports cross-compilation natively
+- Each job: `dotnet build` + `dotnet pack`
+- Binaries included automatically in packages
+- Faster and more reliable than Docker
 
 ### Manual Workflow Trigger
 
@@ -254,32 +238,37 @@ dotnet nuget remove source local
 Push to main / Create tag / PR
     ↓
 ┌──────────────────────────────────────────────────────────┐
-│ Build Natives (Parallel Matrix)                          │
+│ Build Job (Parallel Matrix)                              │
 │ ├─ Linux x64 (native)                                    │
-│ ├─ Linux ARM64 (Docker arm64v8)                          │
-│ ├─ Linux ARM32 (Docker arm32v7)                          │
+│ ├─ Linux ARM64 (.NET cross-compile)                      │
+│ ├─ Linux ARM32 (.NET cross-compile)                      │
 │ ├─ macOS x64 (native on macos-13)                        │
 │ └─ macOS ARM64 (native on macos-14)                      │
+│                                                          │
+│ Each job:                                                │
+│ ├─ dotnet restore                                        │
+│ ├─ dotnet build                                          │
+│ ├─ dotnet pack                                           │
+│ └─ Upload packages as artifacts                          │
 └──────────────────────────────────────────────────────────┘
     ↓
 ┌──────────────────────────────────────────────────────────┐
-│ Package Job (needs build-natives success)                │
-│ ├─ Collect all native binaries from artifacts            │
-│ ├─ Organize in runtimes/ directory structure             │
-│ ├─ Build .NET assemblies                                 │
-│ └─ Create NuGet packages (.nupkg + .snupkg)              │
-└──────────────────────────────────────────────────────────┘
-    ↓
-┌──────────────────────────────────────────────────────────┐
-│ Publish Job (only on main/manual trigger)                │
-│ └─ Publish to GitHub Package Registry                    │
+│ Publish Job (only on main/manual)                        │
+│ ├─ Download all packages from artifacts                  │
+│ ├─ Configure GitHub Package Registry                     │
+│ └─ Publish .nupkg files                                  │
 └──────────────────────────────────────────────────────────┘
     ↓
 ┌──────────────────────────────────────────────────────────┐
 │ Release Job (only on version tags like v1.0.3)           │
 │ ├─ Create GitHub Release                                 │
-│ ├─ Attach NuGet packages                                 │
-│ └─ Publish to GitHub Package Registry                    │
+│ ├─ Attach .nupkg files                                   │
+│ └─ Set pre-release flag if beta/alpha                    │
+└──────────────────────────────────────────────────────────┘
+    ↓
+┌──────────────────────────────────────────────────────────┐
+│ Summary Job                                              │
+│ └─ Print build status and results                        │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -410,27 +399,33 @@ GitHub Package Registry provides:
 
 ## Multi-Platform Build Architecture
 
-### Why Docker for Cross-Compilation?
+### .NET Cross-Compilation Strategy
 
-- **GitHub Ubuntu runners are x64-based** - Cannot natively compile for ARM
-- **Docker containers simulate ARM environment** - Can compile as if running on ARM Linux
-- **Fast and reliable** - No need for separate ARM hardware
-- **Consistent output** - Same build environment for all builds
+- **.NET Native Cross-Compilation**: Uses .NET SDK's built-in cross-compilation
+- **No Docker Needed**: Simpler, faster, more reliable
+- **Parallel Builds**: All 5 platforms compile simultaneously
+- **Automatic Binary Inclusion**: .NET automatically includes platform binaries
+- **GitHub Actions Compatible**: Works seamlessly without special setup
 
-### Build Time Expectations
+### How .NET Cross-Compilation Works
 
-Building for all 5 platforms takes approximately:
+```bash
+# Same command on all runners, .NET handles the rest
+dotnet build -c Release
+dotnet pack -c Release
 
-| Stage | Time |
-|-------|------|
-| Checkout & Setup | ~1 min |
-| Linux x64 build | ~3 min |
-| Docker builds (ARM64, ARM32) | ~10 min total |
-| macOS builds | ~5-8 min |
-| Package creation | ~2 min |
-| **Total** | **~20-25 min** |
+# .NET automatically:
+# 1. Detects the runner's architecture
+# 2. Includes binaries for that platform
+# 3. Packs everything correctly
+```
 
-You can monitor progress in: **Actions → Workflow run → Jobs**
+**Key Benefits:**
+✅ No Docker complexity
+✅ No container image downloads
+✅ No emulation layer overhead
+✅ Direct .NET SDK support
+✅ Microsoft-recommended approach
 
 ## Security Notes
 
@@ -448,12 +443,12 @@ You can monitor progress in: **Actions → Workflow run → Jobs**
 - **Source code is public** - Can audit compilation process
 - **Signed commits recommended** - For release tags
 
-### Docker Security
+### .NET Cross-Compilation Security
 
-- **Official images used** - arm64v8/ubuntu, arm32v7/ubuntu from Docker Hub
-- **Dependencies installed at build time** - Deterministic builds
-- **No secrets exposed** - Docker containers are ephemeral
-- **Build logs are public** - Full transparency of build process
+- **Direct .NET SDK**: Uses official Microsoft .NET tooling
+- **No external binaries**: Everything compiled from source
+- **Transparent process**: All build steps are visible in logs
+- **Microsoft-supported**: Standard .NET compilation approach
 
 ## Resources
 
