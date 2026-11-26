@@ -43,7 +43,7 @@ jobs:
             
           # macOS ARM64 (Apple Silicon)
           - name: "macOS ARM64 (Apple Silicon)"
-            runs-on: macos-14
+            runs-on: macos-latest
             rid: osx-arm64
 
     runs-on: ${{ matrix.runs-on }}
