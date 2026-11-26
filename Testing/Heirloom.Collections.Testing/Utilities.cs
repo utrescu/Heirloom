@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-using Heirloom.Math;
+using Heirloom;
 
 namespace Heirloom.Collections.Testing
 {

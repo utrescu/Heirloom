@@ -5,7 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 
 using Heirloom.Collections;
 using Heirloom.IO;
-using Heirloom.Math;
+using Heirloom;
 
 using NUnit.Framework;
 
