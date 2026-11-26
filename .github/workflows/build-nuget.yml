@@ -1,0 +1,81 @@
+name: Build and Publish NuGet Packages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    name: Build NuGet Packages
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build solution (Release)
+        run: dotnet build -c Release --no-restore
+
+      - name: Create NuGet packages
+        run: dotnet build -c Release --no-build --no-restore
+
+      - name: List generated packages
+        run: |
+          echo "Generated NuGet packages:"
+          find ./Nuget/Release -name "*.nupkg" -type f -exec ls -lh {} \;
+
+      - name: Upload NuGet packages as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: Nuget/Release/*.nupkg
+          retention-days: 30
+
+      - name: Upload NuGet symbols as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-symbols
+          path: Nuget/Release/*.snupkg
+          retention-days: 30
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            Nuget/Release/*.nupkg
+            Nuget/Release/*.snupkg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish to NuGet.org (if API key provided)
+        if: secrets.NUGET_API_KEY != ''
+        run: |
+          dotnet nuget push "Nuget/Release/*.nupkg" \
+            --api-key ${{ secrets.NUGET_API_KEY }} \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+        continue-on-error: true
+
+      - name: Build Summary
+        run: |
+          echo "✅ Build Summary"
+          echo "==============="
+          echo "Workflow: Build and Publish NuGet Packages"
+          echo "Branch: ${{ github.ref_name }}"
+          echo "Commit: ${{ github.sha }}"
+          echo ""
+          echo "📦 Generated Packages:"
+          find ./Nuget/Release -name "*.nupkg" -type f -exec echo "  - {}" \;
+          echo ""
+          echo "✅ Packages available in Artifacts"

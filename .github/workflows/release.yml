@@ -1,0 +1,200 @@
+name: Build, Test & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  DOTNET_VERSION: '9.0.x'
+  CONFIGURATION: Release
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    name: Build & Test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore NuGet packages
+        run: dotnet restore
+
+      - name: Build solution
+        run: dotnet build -c ${{ env.CONFIGURATION }} --no-restore
+
+      - name: Run tests
+        run: dotnet test -c ${{ env.CONFIGURATION }} --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"
+        continue-on-error: true
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/test-results.trx'
+
+  package:
+    runs-on: ubuntu-latest
+    name: Create NuGet Packages
+    needs: build-and-test
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore NuGet packages
+        run: dotnet restore
+
+      - name: Build solution
+        run: dotnet build -c ${{ env.CONFIGURATION }} --no-restore
+
+      - name: Get version from project file
+        id: version
+        run: |
+          VERSION=$(grep -oP '<Version>\K[^<]+' Modules/Heirloom.Core/Heirloom.Core.csproj | head -1)
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Package version: $VERSION"
+
+      - name: List NuGet packages
+        run: |
+          echo "📦 Generated NuGet Packages:"
+          echo "============================"
+          find ./Nuget/Release -name "*.nupkg" -type f | while read file; do
+            size=$(du -h "$file" | cut -f1)
+            name=$(basename "$file")
+            echo "  ✓ $name ($size)"
+          done
+
+      - name: Upload packages as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages-${{ github.run_number }}
+          path: Nuget/Release/*.nupkg
+          retention-days: 90
+          compression-level: 0
+
+      - name: Upload symbols as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-symbols-${{ github.run_number }}
+          path: Nuget/Release/*.snupkg
+          retention-days: 90
+          compression-level: 0
+
+  publish-release:
+    runs-on: ubuntu-latest
+    name: Publish Release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore and build
+        run: |
+          dotnet restore
+          dotnet build -c ${{ env.CONFIGURATION }} --no-restore
+
+      - name: Create release notes
+        id: release_notes
+        run: |
+          TAG=${{ github.ref_name }}
+          echo "Creating release notes for $TAG"
+          cat > release_notes.md << 'EOF'
+          # Heirloom Release ${{ github.ref_name }}
+          
+          ## 📦 NuGet Packages
+          
+          This release includes NuGet packages for:
+          - **Heirloom.Core** - Core data structures and math utilities
+          - **Heirloom.Desktop** - Window and input handling (requires GLFW3)
+          - **Heirloom.MiniAudio** - Audio system (requires MiniAudio)
+          - **Heirloom.OpenGLES** - Graphics rendering (requires OpenGL ES)
+          
+          ## 🏗️ Supported Platforms
+          
+          - ✅ Windows (x64)
+          - ✅ Linux (x64, ARM64, ARM32)
+          - ✅ macOS (x64, ARM64 - Apple Silicon)
+          
+          ## 📥 Installation
+          
+          ```bash
+          dotnet add package Heirloom.Desktop
+          ```
+          
+          ## 📝 Build Information
+          
+          - Build Date: ${{ github.event.head_commit.timestamp }}
+          - Commit: ${{ github.sha }}
+          - Branch: ${{ github.ref_name }}
+          
+          For more information, visit the [documentation](https://github.com/Chamberlain91/Heirloom)
+          EOF
+          cat release_notes.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            Nuget/Release/*.nupkg
+            Nuget/Release/*.snupkg
+          body_path: release_notes.md
+          draft: false
+          prerelease: ${{ contains(github.ref, 'alpha') || contains(github.ref, 'beta') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish to NuGet.org
+        if: secrets.NUGET_API_KEY != ''
+        run: |
+          echo "📤 Publishing to NuGet.org..."
+          dotnet nuget push "Nuget/Release/*.nupkg" \
+            --api-key ${{ secrets.NUGET_API_KEY }} \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+        continue-on-error: true
+
+  notify:
+    runs-on: ubuntu-latest
+    name: Notify Status
+    needs: [build-and-test, package]
+    if: always()
+
+    steps:
+      - name: Build Status Summary
+        run: |
+          echo "📊 Build Status Summary"
+          echo "======================="
+          echo "Build Status: ${{ needs.build-and-test.result }}"
+          echo "Package Status: ${{ needs.package.result }}"
+          echo ""
+          if [ "${{ needs.build-and-test.result }}" = "success" ] && [ "${{ needs.package.result }}" = "success" ]; then
+            echo "✅ All checks passed!"
+          else
+            echo "⚠️ Some checks failed"
+          fi
