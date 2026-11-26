@@ -128,7 +128,7 @@ jobs:
           dotnet nuget add source --username ${{ github.actor }} \
             --password ${{ secrets.GITHUB_TOKEN }} \
             --store-password-in-clear-text \
-            --name github "https://nuget.pkg.github.com/Chamberlain91/index.json"
+            --name github "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
 
       - name: Publish packages
         run: |
@@ -160,7 +160,7 @@ jobs:
             dotnet add package Heirloom.Desktop
             ```
             
-            See documentation at: https://github.com/Chamberlain91/Heirloom
+            See documentation at: https://github.com/${{ github.repository }}
           draft: false
           prerelease: ${{ contains(github.ref, 'alpha') || contains(github.ref, 'beta') }}
         env:
@@ -190,7 +190,7 @@ jobs:
             echo "   • macOS ARM64 (Apple Silicon)"
             echo ""
             echo "📍 Packages available at:"
-            echo "   https://github.com/Chamberlain91/Heirloom/packages"
+            echo "   https://github.com/${{ github.repository }}/packages"
           else
             echo "⚠️  Build completed with some warnings - review logs above"
             echo "   Packages from successful builds are still published"
